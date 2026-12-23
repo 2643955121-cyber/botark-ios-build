@@ -1,0 +1,45 @@
+name: Build BotArk iOS (unsigned)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.event.repository.visibility == 'public'
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - name: Checkout original open-source BotArk v0.26.0
+        uses: actions/checkout@v4
+        with:
+          repository: qybaihe/botark
+          ref: 81e01438684f24a5d3ec6df3776f2e62b14805d7
+          persist-credentials: false
+      - name: Build arm64 iOS app without signing
+        working-directory: ios/BotArk
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project BotArk.xcodeproj -scheme BotArk -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/botark-build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' ARCHS=arm64 ONLY_ACTIVE_ARCH=NO build
+      - name: Package and verify IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/botark-build/Build/Products/Release-iphoneos/BotArk.app"
+          test -f "$app/BotArk"
+          file "$app/BotArk"
+          lipo -verify_arch arm64 "$app/BotArk"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" "$GITHUB_WORKSPACE/artifact"
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          ditto -c -k --keepParent Payload "$GITHUB_WORKSPACE/artifact/BotArk-0.26.0-unsigned.ipa"
+          unzip -tq "$GITHUB_WORKSPACE/artifact/BotArk-0.26.0-unsigned.ipa"
+          cd "$GITHUB_WORKSPACE/artifact"
+          shasum -a 256 BotArk-0.26.0-unsigned.ipa > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BotArk-0.26.0-unsigned-ios
+          path: artifact/
+          if-no-files-found: error
+          retention-days: 7

@@ -6,7 +6,7 @@ permissions:
 jobs:
   build:
     if: github.event.repository.visibility == 'public'
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - name: Checkout original open-source BotArk v0.26.0

@@ -1,12 +1,20 @@
 name: Build BotArk iOS (unsigned)
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Standard free macOS runner
+        type: choice
+        default: macos-15-intel
+        options:
+          - macos-15-intel
+          - macos-15
 permissions:
   contents: read
 jobs:
   build:
     if: github.event.repository.visibility == 'public'
-    runs-on: macos-15-intel
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 25
     steps:
       - name: Checkout original open-source BotArk v0.26.0
@@ -27,7 +35,7 @@ jobs:
           app="$RUNNER_TEMP/botark-build/Build/Products/Release-iphoneos/BotArk.app"
           test -f "$app/BotArk"
           file "$app/BotArk"
-          lipo -verify_arch arm64 "$app/BotArk"
+          lipo "$app/BotArk" -verify_arch arm64
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist"
           mkdir -p "$RUNNER_TEMP/ipa/Payload" "$GITHUB_WORKSPACE/artifact"
